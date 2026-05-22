@@ -3,6 +3,13 @@
 The model (and its weights) are loaded lazily the first time they are needed,
 so importing this module is cheap and never crashes just because the weights
 have not been downloaded yet.
+
+Performance note: the heavy scientific stack (``torch``/``numpy``) is imported
+lazily *inside* the functions that need it, never at module top-level. That
+keeps ``import upscale`` — and therefore ``import main`` and the whole prompt/
+submit/chop path — fast and dependency-light: the multi-second torch import is
+only paid when pixels are actually being upscaled. Output directories are
+likewise created on demand rather than as an import side effect.
 """
 
 import io
@@ -10,8 +17,6 @@ import os
 import tarfile
 from io import BytesIO
 
-import numpy as np
-import torch
 from PIL import Image
 
 from config import MODEL_SCALE
@@ -21,16 +26,20 @@ RESULT_FOLDER = "results"
 IMAGE_FORMATS = (".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".gif")
 ASPECT_RATIO = (16, 9)
 
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-os.makedirs(RESULT_FOLDER, exist_ok=True)
-
 _model = None
+
+
+def _ensure_dir(path):
+    """Create ``path`` if it does not exist yet (idempotent, cheap)."""
+    os.makedirs(path, exist_ok=True)
+    return path
 
 
 def get_model():
     """Load the RealESRGAN model once and reuse it afterwards."""
     global _model
     if _model is None:
+        import torch  # lazy: heavy import, only needed to upscale
         from RealESRGAN import RealESRGAN
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -50,13 +59,18 @@ def image_to_tar_format(img, image_name):
     buff.seek(0)
     fp = io.BufferedReader(buff)
     img_tar_info = tarfile.TarInfo(name=image_name)
-    img_tar_info.size = len(buff.getvalue())
+    # Use the buffer view's byte count instead of getvalue(), which would
+    # copy the entire (potentially large) image payload just to measure it.
+    img_tar_info.size = buff.getbuffer().nbytes
     return img_tar_info, fp
 
 
 def process_tar(path_to_tar):
+    import numpy as np  # lazy: only needed when actually upscaling
+
     model = get_model()
     processing_tar = tarfile.open(path_to_tar, mode="r")
+    _ensure_dir(RESULT_FOLDER)
     result_tar_path = os.path.join("results/", os.path.basename(path_to_tar))
     save_tar = tarfile.open(result_tar_path, "w")
 
@@ -80,8 +94,9 @@ def process_tar(path_to_tar):
 
 
 def process_input(filename, image_counter):
-    if not os.path.exists(RESULT_FOLDER):
-        os.makedirs(RESULT_FOLDER)
+    import numpy as np  # lazy: only needed when actually upscaling
+
+    _ensure_dir(RESULT_FOLDER)
 
     # Ensure a unique output filename.
     while os.path.exists(os.path.join(RESULT_FOLDER, f"{image_counter}.png")):
@@ -93,7 +108,10 @@ def process_input(filename, image_counter):
         # Crop-resize to the target aspect ratio before upscaling.
         width, height = image.size
         new_width = int((height / ASPECT_RATIO[1]) * ASPECT_RATIO[0])
-        image = image.resize((new_width, height))
+        # LANCZOS gives a sharper aspect-ratio resize than the nearest-neighbour
+        # default at negligible extra cost, so the upscaler starts from a
+        # cleaner source.
+        image = image.resize((new_width, height), Image.LANCZOS)
 
         sr_image = get_model().predict(np.array(image))
         sr_image.save(result_image_path)
