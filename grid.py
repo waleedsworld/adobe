@@ -13,15 +13,35 @@ from PIL import Image
 
 
 def chop_and_save_images(image_url):
+    if not image_url:
+        print("[grid] No image URL provided; skipping.")
+        return
+
+    # Download and validate *before* creating any output folders, so a failed
+    # fetch never litters an empty numbered directory behind it.
+    try:
+        response = requests.get(image_url, timeout=60)
+    except requests.RequestException as err:
+        print(f"[grid] Could not download {image_url}: {err}")
+        return
+
+    if response.status_code != 200:
+        print(
+            f"[grid] Failed to download the image "
+            f"(HTTP {response.status_code}). Please check the URL."
+        )
+        return
+
+    try:
+        img = Image.open(BytesIO(response.content))
+        img.load()
+    except Exception as err:
+        print(f"[grid] Downloaded data is not a valid image ({err}); skipping.")
+        return
+
     output_dir = create_next_directory("output")
     bk_dir = create_bk_directory()
 
-    response = requests.get(image_url, timeout=60)
-    if response.status_code != 200:
-        print("Failed to download the image. Please check the URL.")
-        return
-
-    img = Image.open(BytesIO(response.content))
     width, height = img.size
     half_w, half_h = width // 2, height // 2
 

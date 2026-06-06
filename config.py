@@ -28,6 +28,19 @@ def _require(name: str) -> str:
     return value
 
 
+def _env_int(name: str, default: str) -> int:
+    """Parse an integer env var, failing with a clear message (not a raw
+    ``ValueError`` traceback) when someone sets it to something non-numeric."""
+    raw = os.getenv(name, default)
+    try:
+        return int(str(raw).strip())
+    except (TypeError, ValueError):
+        raise RuntimeError(
+            f"Environment variable {name!r} must be a whole number, "
+            f"got {raw!r}. See .env.example."
+        )
+
+
 # --- Image generation (RapidAPI: Midjourney experience) --------------------
 RAPIDAPI_KEY = os.getenv("RAPIDAPI_KEY", "")
 RAPIDAPI_HOST = os.getenv(
@@ -36,7 +49,7 @@ RAPIDAPI_HOST = os.getenv(
 
 # --- Adobe Stock contributor SFTP ------------------------------------------
 ADOBE_SFTP_HOST = os.getenv("ADOBE_SFTP_HOST", "sftp.contributor.adobestock.com")
-ADOBE_SFTP_PORT = int(os.getenv("ADOBE_SFTP_PORT", "22"))
+ADOBE_SFTP_PORT = _env_int("ADOBE_SFTP_PORT", "22")
 ADOBE_SFTP_USER = os.getenv("ADOBE_SFTP_USER", "")
 ADOBE_SFTP_PASSWORD = os.getenv("ADOBE_SFTP_PASSWORD", "")
 
@@ -45,7 +58,12 @@ NOTIFY_WEBHOOK_URL = os.getenv("NOTIFY_WEBHOOK_URL", "")
 
 # --- Upscaling --------------------------------------------------------------
 # One of "2", "4", "8". Higher = sharper but slower and heavier on memory.
-MODEL_SCALE = os.getenv("MODEL_SCALE", "2")
+MODEL_SCALE = os.getenv("MODEL_SCALE", "2").strip()
+if MODEL_SCALE not in {"2", "4", "8"}:
+    raise RuntimeError(
+        f"MODEL_SCALE must be one of 2, 4 or 8, got {MODEL_SCALE!r}. "
+        f"See .env.example."
+    )
 
 
 def rapidapi_headers(json_body: bool = False) -> dict:
