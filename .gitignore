@@ -9,6 +9,12 @@ __pycache__/
 venv/
 env/
 
+# Build / packaging artifacts
+build/
+dist/
+*.egg
+.eggs/
+
 # Pipeline artifacts
 inputs/
 output/
@@ -17,6 +23,8 @@ bk/
 weights/
 cache.pkl
 *.tar
+adobe_stock.csv
+adobe_stock_preview.csv
 
 # OS junk
 .DS_Store
