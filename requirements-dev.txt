@@ -1,0 +1,15 @@
+# Development / test dependencies (the "light" path).
+#
+# The test suite deliberately avoids the heavyweight ML stack (torch /
+# RealESRGAN) so it runs fast and in plain CI. Install with:
+#
+#     pip install -r requirements-dev.txt
+#     pytest
+#
+# Loose lower bounds (rather than the hard pins in requirements.txt) so a
+# single set installs cleanly across the CI Python matrix (3.10-3.12).
+requests>=2.28
+Pillow>=9.2
+python-dotenv>=1.0
+paramiko>=3.3
+pytest>=7.4
