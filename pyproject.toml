@@ -1,0 +1,80 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stock-studio"
+version = "1.0.0"
+description = "AI stock-image assembly line: topics in, upscaled 16:9 PNGs ready for Adobe Stock out."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+authors = [{ name = "Waleed Ajmal" }]
+keywords = [
+    "adobe-stock",
+    "midjourney",
+    "stock-photography",
+    "image-generation",
+    "upscaling",
+    "real-esrgan",
+    "automation",
+    "cli",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Utilities",
+]
+
+# Core (light) path — enough to build prompts, generate, and slice grids.
+dependencies = [
+    "requests>=2.28",
+    "Pillow>=9.2",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+# Adobe Stock SFTP delivery.
+upload = ["paramiko>=3.3"]
+# RealESRGAN upscaling. The RealESRGAN package itself is installed from git;
+# see requirements.txt or: pip install git+https://github.com/sberbank-ai/Real-ESRGAN.git
+upscale = ["torch>=2.0", "numpy>=1.25"]
+# Use an OpenAI-compatible LLM to write prompts instead of the local engine.
+llm = ["openai>=1.0"]
+# Everything the pip-installable core can pull in one shot.
+full = ["paramiko>=3.3", "torch>=2.0", "numpy>=1.25", "openai>=1.0"]
+
+[project.urls]
+Homepage = "https://github.com/waleedsworld/adobe"
+Repository = "https://github.com/waleedsworld/adobe"
+Issues = "https://github.com/waleedsworld/adobe/issues"
+
+[project.scripts]
+stock-studio = "cli:main"
+
+[tool.setuptools]
+# Flat top-level modules — no nested package to keep imports unchanged.
+py-modules = [
+    "cli",
+    "ai",
+    "api",
+    "config",
+    "doctor",
+    "grid",
+    "main",
+    "metadata",
+    "notifications",
+    "tui",
+    "ui",
+    "upscale",
+    "upload",
+]

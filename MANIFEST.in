@@ -1,0 +1,5 @@
+include README.md
+include LICENSE
+include requirements.txt
+include .env.example
+exclude Real-ESRGAN-main.zip
