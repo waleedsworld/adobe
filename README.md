@@ -1,53 +1,119 @@
-# Stock Studio — an AI stock-image assembly line
+<div align="center">
 
-Turn a plain list of topics into a folder full of crisp, upscaled, 16:9
-images that are ready to ship to Adobe Stock — all on autopilot.
+# 🎨 Stock Studio
 
-Feed it words like `architecture`, `water splash`, or `AI chatbot` and it will
-write the prompts, generate the art, slice the grids, sharpen everything with
-RealESRGAN, and (if you ask nicely) push the finished PNGs straight up your
-Adobe Stock contributor SFTP. You bring the ideas; the pipeline does the
-schlep.
+### An AI stock-image assembly line — topics in, upload-ready 16:9 PNGs out.
 
-> Fair warning: this is a personal automation toolkit. Generating stock imagery
-> at scale is only as good as the topics and taste you give it — quality in,
-> quality out.
+*You bring the ideas. The pipeline does the schlep.*
+
+<br/>
+
+![Stock Studio in action](docs/media/demo.gif)
+
+<br/>
+
+[![CI](https://github.com/waleedsworld/adobe/actions/workflows/tests.yml/badge.svg)](https://github.com/waleedsworld/adobe/actions/workflows/tests.yml)
+![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![Tests](https://img.shields.io/badge/tests-49%20passing-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Keys required](https://img.shields.io/badge/offline%20demo-zero%20keys-informational)
+
+**Live demo:** _deploying soon_ · **Offline demo:** works right now, no keys →  `stock-studio demo`
+
+</div>
 
 ---
 
-## What it does, step by step
+Feed it words like `architecture`, `water splash`, or `AI chatbot` and Stock
+Studio will **write the prompts**, **generate the art**, **slice the grids**,
+**sharpen everything with RealESRGAN**, **tag each asset with Adobe-ready
+metadata**, and (if you ask nicely) **push the finished PNGs straight up your
+Adobe Stock contributor SFTP**.
+
+Quality in, quality out — but every boring step in between is now on autopilot.
+
+---
+
+## ✨ What's new in this release
+
+The pipeline used to be a one-way batch script. This release turns it into a
+proper *toolkit* — inspectable, testable, and pleasant to drive by hand.
+
+| 🚀 Feature | What it gets you |
+|-----------|------------------|
+| **🅰️/🅱️ Prompt variants** | Two curated prompt personalities — `a` *cinematic photoreal* (16:9) and `b` *editorial minimal* (3:2). A/B your whole run with one flag or `PROMPT_VARIANT`. |
+| **🏷️ Adobe Stock metadata engine** | Auto-generates an SEO title, up to **50 ordered keywords**, and the correct **category (1–21)** per asset — then embeds it into the PNG as **XMP** and exports the contributor **CSV**. No more rejected uploads. |
+| **🩺 `doctor` preflight** | One command tells you exactly which keys, deps and writable dirs are ready — colour-coded, before you burn a single API credit. |
+| **🖥️ Interactive TUI control room** | A `rich`-powered dashboard to preview prompts, pick variants, and watch the pipeline breathe. |
+| **📦 Real CLI** | `pip install .` gives you a first-class `stock-studio` command with subcommands — no more hunting for the right `python foo.py`. |
+| **🧩 Multiple output modes** | Prompts as plain text, `--json` (pipe it anywhere), verbose, or compact. |
+| **⚡ Faster cold starts** | Heavy Torch imports are lazy-loaded, so the light path (prompting + metadata) starts instantly. |
+| **✅ 49 tests + CI** | A full `pytest` suite and GitHub Actions workflow guard every step. |
+
+---
+
+## 🎬 See it move
+
+### `stock-studio doctor` — know before you go
+
+<div align="center">
+
+![doctor preflight](docs/media/frames/doctor.png)
+
+</div>
+
+### 🅰️ vs 🅱️ — same topic, two moods
+
+<div align="center">
+
+![prompt variants](docs/media/frames/variants.png)
+
+</div>
+
+> Variant **A** leans *serene / studio-lit / 16:9*. Variant **B** leans
+> *understated / editorial / 3:2*. Flip the whole pipeline with
+> `PROMPT_VARIANT=b python main.py`, or per-call with `ai("cars", "b")`.
+
+### 🏷️ Metadata that Adobe Stock actually reads
+
+<div align="center">
+
+![metadata engine](docs/media/frames/metadata.png)
+
+</div>
+
+---
+
+## 🧭 How the assembly line works
+
+```
+topics ─▶ ai ─▶ api ─▶ grid ─▶ upscale ─▶ metadata ─▶ upload
+         prompt  gen    slice   sharpen    tag+CSV     SFTP
+```
 
 1. **Prompting** (`ai.py`) — each topic becomes a rich, generation-ready
-   Midjourney prompt (mood + photographic style + 16:9 params). Works offline
-   with a built-in template engine; opt into a real LLM if you'd rather.
-2. **Generation** (`api.py`) — submits every prompt to the RapidAPI
-   "Midjourney experience" endpoint and collects the task ids, then polls for
-   the finished grid image URLs.
+   Midjourney prompt (mood + photographic style + aspect params). Works offline
+   with a built-in template engine; opt into a real LLM if you'd rather. **New:**
+   A/B variants and JSON/plain/verbose/compact output modes.
+2. **Generation** (`api.py`) — submits every prompt to the RapidAPI *Midjourney
+   experience* endpoint, collects task ids, then polls for finished grid URLs.
 3. **Slicing** (`grid.py`) — downloads each 2×2 grid and chops it into four
    standalone images, keeping a dated backup of every quadrant.
-4. **Upscaling** (`upscale.py`) — runs each image through RealESRGAN (x2/x4/x8)
-   and crops to a clean 16:9 aspect ratio.
-5. **Delivery** (`upload.py`) — uploads the results to your Adobe Stock
-   contributor SFTP, with a local cache so nothing gets sent twice.
-6. **Pings** (`notifications.py`) — optional webhook shouts so you know where
-   the run is without babysitting the terminal.
+4. **Upscaling** (`upscale.py`) — runs each image through RealESRGAN (×2/×4/×8)
+   and crops to a clean 16:9. **New:** heavy imports are deferred for fast startup.
+5. **Metadata** (`metadata.py`) — writes the title, ordered keyword set and Adobe
+   Stock category, embeds them as XMP, and exports the contributor CSV.
+6. **Delivery** (`upload.py`) — uploads results to your Adobe Stock contributor
+   SFTP, with a local cache so nothing gets sent twice.
+7. **Pings** (`notifications.py`) — optional webhook shouts so you don't have to
+   babysit the terminal.
 
-The whole thing is stitched together by `main.py`.
-
----
-
-## Prerequisites
-
-- **Python 3.9+** (`python3 --version`)
-- **pip** and the ability to create a virtual environment
-- A **RapidAPI** subscription to the *Midjourney experience* API (for the key)
-- An **Adobe Stock contributor** account (only needed for the upload step)
-- Roughly **2 GB free disk** if you plan to run the RealESRGAN upscaler
-  (Torch + model weights are chunky)
+The whole thing is stitched together by `main.py` — or drive any step by hand
+with the `stock-studio` CLI.
 
 ---
 
-## Install (copy-paste friendly)
+## 🚀 Quick start (copy-paste friendly)
 
 ```bash
 # 1. Clone
@@ -58,101 +124,90 @@ cd adobe
 python3 -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
 
-# 3. Install dependencies
+# 3a. Light path — prompting + metadata, zero heavy deps, no keys
+pip install requests Pillow python-dotenv
+pip install -e .                  # exposes the `stock-studio` command
+
+# 3b. …or the full pipeline (adds Torch + RealESRGAN, ~2 GB)
 pip install -r requirements.txt
-
-# 4. Configure your secrets
-cp .env.example .env
-# now open .env and fill in your keys
 ```
 
-That's it. Nothing sensitive lives in the code — every credential is read from
-your `.env` (see `config.py`).
-
-### The RealESRGAN weights
-
-The upscaler downloads model weights into a `weights/` folder the first time it
-runs. If you only want to test prompting and grid-slicing, you can skip the
-Torch install and just avoid running the upscale step.
-
----
-
-## Run it
+### 👋 Try it with zero keys
 
 ```bash
-source venv/bin/activate
-python main.py           # runs the full generate -> slice -> upscale flow
+stock-studio demo                       # sample prompts, offline
+stock-studio doctor                     # what's configured, what's missing
+stock-studio prompt "water splash" --variant b
+stock-studio metadata --show "architecture"
 ```
 
-When the run finishes, ship the results:
+Everything above runs **without a single API key**. When you're ready for real
+imagery, fill in `.env` and run the pipeline.
+
+### 🔑 Going live
 
 ```bash
-python upload.py         # pushes results/ to Adobe Stock over SFTP
+cp .env.example .env                    # then fill in your keys
+stock-studio doctor                     # confirm it's all green
+stock-studio run                        # generate → slice → upscale
+stock-studio upload                     # push results/ to Adobe Stock
 ```
 
-Want to peek at what the prompt engine produces without spending an API call?
+Nothing sensitive lives in the code — every credential is read from your `.env`
+(see `config.py`).
+
+---
+
+## 🛠️ The `stock-studio` command
+
+| Command | Does |
+|---------|------|
+| `stock-studio demo` | Print sample prompts offline (no keys). |
+| `stock-studio prompt <topic…> [--variant a\|b]` | Build generation-ready prompt(s). |
+| `stock-studio doctor` | Preflight: keys, deps, writable dirs. |
+| `stock-studio metadata …` | Titles / keywords / category / CSV / XMP. |
+| `stock-studio tui` | Launch the interactive control room (needs `rich`). |
+| `stock-studio run` | Run the full pipeline (needs `RAPIDAPI_KEY`). |
+| `stock-studio upload` | Push `results/` to Adobe Stock over SFTP. |
+
+Prefer scripts? Every subcommand maps onto a plain module you can still call
+directly (`python ai.py …`, `python metadata.py …`, `python doctor.py`).
+
+---
+
+## 📂 Where things land
+
+| Folder | Contents |
+|--------|----------|
+| `output/` | Freshly sliced grid quadrants. |
+| `results/` | Upscaled, 16:9, upload-ready PNGs (with embedded XMP). |
+| `bk/<date>/` | Dated quadrant backups — nothing is ever silently lost. |
+| `weights/` | RealESRGAN model weights (downloaded on first upscale). |
+
+---
+
+## 🧪 Tests
 
 ```bash
-python ai.py
+pip install -r requirements-dev.txt
+pytest -q
 ```
 
-```
-       'architecture' -> serene architecture, cinematic lighting, ultra detailed, 8k, ... --ar 16:9 --v 6 --style raw --quality 2
-       'water splash' -> elegant water splash, studio lighting, high dynamic range, ... --ar 16:9 --v 6 --style raw --quality 2
-```
+49 tests cover prompting, the API client, grid-slicing, config, notifications,
+upload, robustness, and an end-to-end smoke of the pipeline. CI runs them on
+every push.
 
 ---
 
-## Configuration cheat-sheet
+## ⚠️ Fair warning
 
-Everything is driven by environment variables (see `.env.example`):
-
-| Variable | What it's for |
-| --- | --- |
-| `RAPIDAPI_KEY` | Your RapidAPI key for image generation |
-| `RAPIDAPI_HOST` | API host (defaults to the Midjourney-experience host) |
-| `ADOBE_SFTP_HOST` / `_PORT` / `_USER` / `_PASSWORD` | Adobe Stock contributor SFTP login |
-| `NOTIFY_WEBHOOK_URL` | Optional webhook for progress pings |
-| `MODEL_SCALE` | Upscale factor: `2`, `4`, or `8` |
-| `PROMPT_BACKEND` + `OPENAI_*` | Optional: use an LLM to write prompts |
-
-Change the topics you generate for by editing the `CATEGORIES` list at the top
-of `main.py`.
+This is a personal automation toolkit. Generating stock imagery at scale is only
+as good as the topics and taste you give it. Use it responsibly, respect the
+generation API's rate limits, and only upload work you're proud to put your name
+on.
 
 ---
 
-## Live demo
+## 📄 License
 
-Live demo — deploying soon. (This is a batch/CLI pipeline, not a hosted web
-app, so there's nothing to click — but the commands above run it end to end.)
-
----
-
-## Project layout
-
-```
-adobe/
-├── ai.py             # prompt engine (topic -> Midjourney prompt)
-├── api.py            # RapidAPI image-generation client
-├── grid.py           # 2x2 grid -> four images
-├── upscale.py        # RealESRGAN upscaling (lazy-loaded model)
-├── upload.py         # Adobe Stock SFTP upload with dedupe cache
-├── notifications.py  # optional webhook pings
-├── config.py         # central config, reads all secrets from the environment
-├── main.py           # orchestrates the whole pipeline
-├── requirements.txt
-├── .env.example
-└── Real-ESRGAN-main.zip  # bundled reference copy of the upscaler source
-```
-
----
-
-## A note on responsible use
-
-This tool automates *your* creative pipeline. Make sure the imagery you
-generate and submit complies with Adobe Stock's contributor terms and the terms
-of any generation API you use. Be a good citizen of the stock ecosystem.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE) — go make something worth licensing.
