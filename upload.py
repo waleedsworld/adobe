@@ -1,77 +1,80 @@
+"""Upload finished PNGs to the Adobe Stock contributor SFTP endpoint.
+
+Credentials come from the environment (see ``config.py`` / ``.env.example``).
+A small on-disk cache prevents re-uploading the same file twice.
+"""
+
 import os
-import requests
-import re
-import json
-from PIL import Image
-from io import BytesIO
-import pandas as pd
-import time
-import shutil
-import io
-import tarfile
-import numpy as np
-import torch
-import paramiko
 import pickle
+
+import paramiko
+
+from config import (
+    ADOBE_SFTP_HOST,
+    ADOBE_SFTP_PASSWORD,
+    ADOBE_SFTP_PORT,
+    ADOBE_SFTP_USER,
+)
 from notifications import post
 
-# Replace with your SFTP server credentials
-hostname = "sftp.contributor.adobestock.com"
-port = 22
-username = "YOUR_CONTRIBUTOR_ID"
-password = "YOUR_SFTP_PASSWORD"
+SOURCE_FOLDER = "results"
+FILE_EXTENSION = ".png"
+CACHE_FILE = "cache.pkl"
 
-# Define the source folder containing the PNG files
-source_folder = "results"
-file_extension = ".png"
-cache_file = "cache.pkl"
 
-# Initialize an SSH client
-ssh = paramiko.SSHClient()
-ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+def _load_cache(path):
+    if os.path.exists(path):
+        with open(path, "rb") as fh:
+            return pickle.load(fh)
+    return set()
 
-# Connect to the SFTP server
-ssh.connect(hostname, port, username, password)
 
-# Create an SFTP client
-sftp = ssh.open_sftp()
+def _save_cache(path, cache):
+    with open(path, "wb") as fh:
+        pickle.dump(cache, fh)
 
-# Function to send files to the SFTP server
-def send_file_to_sftp(file_path, remote_folder):
-    remote_path = os.path.join(remote_folder, os.path.basename(file_path))
-    sftp.put(file_path, remote_path)
 
-try:
-    # Check if the cache file exists. If it does, load the cache. If not, create an empty cache.
-    if os.path.exists(cache_file):
-        with open(cache_file, 'rb') as cache_file:
-            cache = pickle.load(cache_file)
-    else:
-        cache = set()
+def upload_results(source_folder=SOURCE_FOLDER, remote_folder="/"):
+    """Upload every new PNG under ``source_folder`` to Adobe Stock."""
+    if not (ADOBE_SFTP_USER and ADOBE_SFTP_PASSWORD):
+        raise RuntimeError(
+            "ADOBE_SFTP_USER / ADOBE_SFTP_PASSWORD are not set. "
+            "See .env.example."
+        )
 
-    # Iterate over files in the source folder
-    for root, _, files in os.walk(source_folder):
-        for file in files:
-            if file.endswith(file_extension):
+    cache = _load_cache(CACHE_FILE)
+
+    ssh = paramiko.SSHClient()
+    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.connect(
+        ADOBE_SFTP_HOST,
+        ADOBE_SFTP_PORT,
+        ADOBE_SFTP_USER,
+        ADOBE_SFTP_PASSWORD,
+    )
+    sftp = ssh.open_sftp()
+
+    try:
+        for root, _, files in os.walk(source_folder):
+            for file in files:
+                if not file.endswith(FILE_EXTENSION):
+                    continue
                 file_path = os.path.join(root, file)
+                name = os.path.basename(file_path)
+                if name in cache:
+                    print(f"Skipping already uploaded: {name}")
+                    continue
+                remote_path = os.path.join(remote_folder, name)
+                sftp.put(file_path, remote_path)
+                cache.add(name)
+                print(f"Uploaded: {name}")
+    finally:
+        sftp.close()
+        ssh.close()
+        _save_cache(CACHE_FILE, cache)
 
-                # Check if the file is in the cache. If not, upload it and add it to the cache. If it's in the cache, skip it.
-                if os.path.basename(file_path) not in cache:
-                    # Send the file to the SFTP server
-                    send_file_to_sftp(file_path, "/")
+    post("All images uploaded to Adobe Stock")
 
-                    # Add the uploaded file to the cache
-                    cache.add(os.path.basename(file_path))
-                    print(f"Uploaded: {os.path.basename(file_path)}")
-                else:
-                    print(f"Skipping already uploaded: {os.path.basename(file_path)}")
 
-finally:
-    sftp.close()
-    ssh.close()
-
-# Save the updated cache to the cache file.
-with open("cache.pkl", 'wb') as cache_file:
-    pickle.dump(cache, cache_file)
-
-post("All images uploaded to Adobe Stock")
+if __name__ == "__main__":
+    upload_results()

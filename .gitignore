@@ -1,0 +1,23 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Pipeline artifacts
+inputs/
+output/
+results/
+bk/
+weights/
+cache.pkl
+*.tar
+
+# OS junk
+.DS_Store
+._*
